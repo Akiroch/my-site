@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>AI Photo Editor</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body {
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+    background:#0a0a0f; color:#e8e8f0; min-height:100vh; padding:14px;
+    background-image:
+      radial-gradient(circle at 20% 15%, rgba(139,92,246,.18), transparent 50%),
+      radial-gradient(circle at 85% 85%, rgba(236,72,153,.18), transparent 50%);
+    background-attachment:fixed;
+  }
+  .container { max-width:700px; margin:0 auto; }
+  header { text-align:center; padding:10px 0 6px; }
+  h1 {
+    font-size:1.8rem;
+    background:linear-gradient(135deg,#a78bfa,#ec4899);
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+  }
+  .sub { color:#888; font-size:13px; margin-top:4px; }
+  .card { background:#13131a; border:1px solid #2a2a3a; border-radius:16px; padding:14px; margin-top:14px; }
+  .drop-zone {
+    border:2px dashed #2a2a3a; border-radius:14px; padding:26px 16px;
+    text-align:center; cursor:pointer; color:#888; font-size:15px;
+  }
+  .drop-zone:active { border-color:#8b5cf6; background:rgba(139,92,246,.08); }
+  .drop-zone .icon { font-size:34px; margin-bottom:6px; }
+  .preview-box {
+    margin-top:12px; background:#0d0d14; border:1px solid #2a2a3a;
+    border-radius:14px; min-height:120px; display:none;
+    align-items:center; justify-content:center; padding:10px;
+  }
+  .preview-box img { max-width:100%; max-height:260px; border-radius:10px; display:block; }
+  textarea {
+    width:100%; background:#0d0d14; border:1px solid #2a2a3a; border-radius:12px;
+    padding:12px; color:#fff; font-size:15px; min-height:92px; resize:vertical;
+    font-family:inherit; outline:none; margin-top:12px;
+  }
+  textarea:focus { border-color:#8b5cf6; }
+  textarea::placeholder { color:#555; }
+  .hint { color:#666; font-size:12px; margin-top:6px; line-height:1.4; }
+  .actions { display:flex; gap:10px; margin-top:12px; }
+  button {
+    flex:1; padding:14px; border-radius:12px; border:1px solid #2a2a3a;
+    background:#1a1a25; color:#fff; font-size:15px; font-family:inherit;
+    font-weight:600; cursor:pointer;
+  }
+  button.primary { background:linear-gradient(135deg,#8b5cf6,#ec4899); border-color:transparent; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  button:active:not(:disabled) { transform:scale(.98); }
+  .status { margin-top:12px; font-size:13px; color:#c4b5fd; text-align:center; min-height:18px; }
+  .result-area {
+    margin-top:14px; min-height:180px; background:#0d0d14;
+    border:1px solid #2a2a3a; border-radius:16px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; padding:12px;
+  }
+  .result-area img { max-width:100%; max-height:70vh; border-radius:12px; display:block; }
+  .placeholder { color:#555; font-size:14px; text-align:center; padding:30px 10px; }
+  .spinner {
+    width:40px; height:40px; border:3px solid #2a2a3a;
+    border-top-color:#ec4899; border-radius:50%; animation:spin .9s linear infinite;
+  }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .error-box {
+    color:#f87171; background:rgba(248,113,113,.08);
+    border:1px solid rgba(248,113,113,.3); border-radius:12px;
+    padding:12px; font-size:13px; text-align:center; line-height:1.45;
+  }
+  .result-actions { display:flex; gap:10px; margin-top:12px; width:100%; }
+  .save-btn {
+    background:linear-gradient(135deg,#8b5cf6,#ec4899);
+    color:#fff; border:none; padding:13px; border-radius:12px; font-weight:600;
+  }
+  .open-btn {
+    background:#1a1a25; color:#c4b5fd; border:1px solid #2a2a3a;
+    padding:13px; border-radius:12px; text-decoration:none; text-align:center;
+    font-weight:600; font-size:14px; display:block;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>AI Photo Editor</h1>
+    <div class="sub">Загрузи фото → напиши что изменить → готово</div>
+  </header>
+
+  <div class="card">
+    <div class="drop-zone" id="dropZone">
+      <div class="icon">📤</div>
+      <div>Нажми, чтобы выбрать фото</div>
+      <div style="font-size:12px;color:#555;margin-top:4px;">JPG · PNG · WEBP · HEIC</div>
+    </div>
+    <input type="file" id="fileInput" accept="image/*" style="display:none;">
+
+    <div class="preview-box" id="previewBox">
+      <img id="previewImg" alt="Превью">
+    </div>
+
+    <textarea id="prompt" placeholder="Например: поменяй одежду на купальник, фон на море и пирс. Лицо, позу и тело не меняй."></textarea>
+    <div class="hint">💡 Пиши прямо, что менять и что оставить без изменений.</div>
+
+    <div class="actions">
+      <button class="primary" id="runBtn" disabled>Выполнить</button>
+    </div>
+    <div class="status" id="status"></div>
+  </div>
+
+  <div class="result-area" id="resultArea">
+    <div class="placeholder">Здесь появится результат</div>
+  </div>
+</div>
+
+<script src="https://js.puter.com/v2/"></script>
+<script>
+const dropZone   = document.getElementById('dropZone');
+const fileInput  = document.getElementById('fileInput');
+const previewBox = document.getElementById('previewBox');
+const previewImg = document.getElementById('previewImg');
+const promptEl   = document.getElementById('prompt');
+const runBtn     = document.getElementById('runBtn');
+const statusEl   = document.getElementById('status');
+const resultArea = document.getElementById('resultArea');
+
+let sourceFile = null;
+let preparedDataUrl = null;
+let resultBlob = null;
+let resultUrl = null;
+
+dropZone.addEventListener('click', () => fileInput.click());
+
+fileInput.addEventListener('change', (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (file) handleFile(file);
+  fileInput.value = '';
+});
+
+function handleFile(file) {
+  const type = (file.type || '').toLowerCase();
+  const name = (file.name || '').toLowerCase();
+  const isImg = type.startsWith('image/') || type === '' ||
+    /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/.test(name);
+  if (!isImg) { alert('Выбери изображение'); return; }
+
+  sourceFile = file;
+  preparedDataUrl = null;
+  runBtn.disabled = true;
+  statusEl.textContent = 'Готовлю фото...';
+
+  previewImg.src = URL.createObjectURL(file);
+  previewBox.style.display = 'flex';
+  resultArea.innerHTML = '<div class="placeholder">Нажми «Выполнить»</div>';
+  resultBlob = null;
+  resultUrl = null;
+
+  // Заранее уменьшаем фото, чтобы кнопка «Выполнить» сразу вызывала AI
+  // и Safari не блокировал окно входа Puter
+  fileToResizedDataUrl(file, 1024)
+    .then(dataUrl => {
+      preparedDataUrl = dataUrl;
+      runBtn.disabled = false;
+      statusEl.textContent = 'Фото готово — напиши промпт и жми «Выполнить»';
+    })
+    .catch(err => {
+      statusEl.textContent = '';
+      resultArea.innerHTML = `<div class="error-box">❌ ${err.message}</div>`;
+    });
+}
+
+function fileToResizedDataUrl(file, maxSide = 1024) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      let { width, height } = img;
+      if (width > maxSide || height > maxSide) {
+        const k = Math.min(maxSide / width, maxSide / height);
+        width  = Math.round(width * k);
+        height = Math.round(height * k);
+      }
+      const c = document.createElement('canvas');
+      c.width = width; c.height = height;
+      c.getContext('2d').drawImage(img, 0, 0, width, height);
+      resolve(c.toDataURL('image/jpeg', 0.9));
+    };
+    img.onerror = () => reject(new Error('Не удалось открыть фото (формат не поддерживается)'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+runBtn.addEventListener('click', async () => {
+  const prompt = promptEl.value.trim();
+
+  if (typeof puter === 'undefined') {
+    resultArea.innerHTML = `<div class="error-box">
+      ⚠️ AI-движок не загрузился.<br><br>
+      Убедись, что сайт открыт в <b>Safari на iPhone 15</b>, а не во вкладке «Предпросмотр» приложения.
+    </div>`;
+    return;
+  }
+  if (!sourceFile || !preparedDataUrl) return alert('Сначала выбери фото');
+  if (!prompt) { alert('Напиши, что нужно изменить'); promptEl.focus(); return; }
+
+  runBtn.disabled = true;
+  resultArea.innerHTML = '<div class="spinner"></div>';
+  statusEl.textContent = 'Редактирую через AI (10–30 сек)...';
+
+  try {
+    // ВАЖНО: вызов puter.ai.txt2img идёт сразу в обработчике клика,
+    // чтобы Safari на iPhone не заблокировал окно входа Puter.
+    const editedImage = await puter.ai.txt2img(prompt, {
+      model: 'google/gemini-2.5-flash-image-preview',
+      input_image: preparedDataUrl
+    });
+
+    if (!editedImage || !editedImage.src) {
+      throw new Error('Модель не вернула изображение');
+    }
+
+    resultUrl = editedImage.src;
+    resultArea.innerHTML = '';
+
+    const img = document.createElement('img');
+    img.src = resultUrl;
+    resultArea.appendChild(img);
+
+    // Получаем Blob для сохранения в «Фото» через меню «Поделиться» iPhone
+    try {
+      const r = await fetch(resultUrl);
+      resultBlob = await r.blob();
+    } catch (e) {
+      resultBlob = null;
+    }
+
+    const bar = document.createElement('div');
+    bar.className = 'result-actions';
+
+    const saveBtn = document.createElement('button');
+    saveBtn.className = 'save-btn';
+    saveBtn.textContent = '📥 Сохранить в Фото';
+
+    saveBtn.onclick = async () => {
+      try {
+        if (!resultBlob) {
+          resultBlob = await (await fetch(resultUrl)).blob();
+        }
+        const file = new File([resultBlob], 'ai-photo.png', { type: resultBlob.type || 'image/png' });
+
+        // На iPhone 15 откроется системное меню «Поделиться» → «Сохранить изображение»
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: 'AI Photo' });
+          return;
+        }
+
+        // Резервный вариант
+        const a = document.createElement('a');
+        a.href = resultUrl;
+        a.download = 'ai-photo-' + Date.now() + '.png';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      } catch (e) {
+        alert('Долгое нажатие на картинку → «Сохранить в Фото»');
+      }
+    };
+
+    const openLink = document.createElement('a');
+    openLink.className = 'open-btn';
+    openLink.href = resultUrl;
+    openLink.target = '_blank';
+    openLink.textContent = 'Открыть в полном размере';
+
+    bar.appendChild(saveBtn);
+    bar.appendChild(openLink);
+    resultArea.appendChild(bar);
+
+    statusEl.textContent = 'Готово!';
+  } catch (err) {
+    console.error(err);
+    statusEl.textContent = '';
+    resultArea.innerHTML = `<div class="error-box">❌ ${err.message || 'Ошибка при обработке'}<br><br>
+      Если появилось окно входа Puter — войди (можно через Google) и нажми «Выполнить» ещё раз.</div>`;
+  } finally {
+    runBtn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
